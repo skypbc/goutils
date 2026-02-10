@@ -50,21 +50,18 @@ func CollectErrors[T error](err error) []T {
 		return nil
 	}
 
-	var (
-		result  []T
-		visited = make(map[error]struct{}, 16) // защита от циклов
-	)
+	visited := newErrVisited()
 
+	var result []T
 	var visit func(error)
 	visit = func(e error) {
 		if e == nil {
 			return
 		}
-		// Защита от повторного обхода одного и того же объекта ошибки
-		if _, ok := visited[e]; ok {
+
+		if visited.Seen(e) {
 			return
 		}
-		visited[e] = struct{}{}
 
 		// Проверяем только текущую ошибку
 		if t, ok := any(e).(T); ok {
@@ -95,21 +92,18 @@ func CollectErrorsWithFunc[T error](err error, fn func(T) bool) []T {
 		return nil
 	}
 
-	var (
-		result  []T
-		visited = make(map[error]struct{}, 16) // защита от циклов
-	)
+	visited := newErrVisited()
 
+	var result []T
 	var visit func(error)
 	visit = func(e error) {
 		if e == nil {
 			return
 		}
-		// Защита от повторного обхода одного и того же объекта ошибки
-		if _, ok := visited[e]; ok {
+
+		if visited.Seen(e) {
 			return
 		}
-		visited[e] = struct{}{}
 
 		// Проверяем только текущую ошибку
 		if t, ok := any(e).(T); ok {
@@ -144,17 +138,17 @@ func FirstError[T error](err error) (T, bool) {
 		return zero, false
 	}
 
-	visited := make(map[error]struct{}, 16)
+	visited := newErrVisited()
 
 	var visit func(error) (T, bool)
 	visit = func(e error) (T, bool) {
 		if e == nil {
 			return zero, false
 		}
-		if _, ok := visited[e]; ok {
+
+		if visited.Seen(e) {
 			return zero, false
 		}
-		visited[e] = struct{}{}
 
 		// Проверяем ТОЛЬКО текущий узел
 		if t, ok := any(e).(T); ok {
@@ -188,17 +182,17 @@ func FirstErrorWithFunc[T error](err error, fn func(T) bool) (T, bool) {
 		return zero, false
 	}
 
-	visited := make(map[error]struct{}, 16)
+	visited := newErrVisited()
 
 	var visit func(error) (T, bool)
 	visit = func(e error) (T, bool) {
 		if e == nil {
 			return zero, false
 		}
-		if _, ok := visited[e]; ok {
+
+		if visited.Seen(e) {
 			return zero, false
 		}
-		visited[e] = struct{}{}
 
 		// Проверяем ТОЛЬКО текущий узел
 		if t, ok := any(e).(T); ok {
