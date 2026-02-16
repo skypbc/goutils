@@ -13,9 +13,10 @@ type ICacheReader interface {
 	Unread2(size int)
 
 	Peek(offset int, buff []byte) (n int, err error)
-	Peek2(offset int, size int) (buff []byte, err error)
+	Peek2(offset int, size int, copy ...bool) (buff []byte, err error)
 
 	SetPosition(offset int) error
+	ShiftPosition(offset int) error
 	Position() (int, error)
 	ResetPosition()
 
@@ -161,7 +162,14 @@ func (c *cacheReader) Peek(offset int, buff []byte) (readed int, err error) {
 	}
 }
 
-func (c *cacheReader) Peek2(offset int, size int) (buff []byte, err error) {
+func (c *cacheReader) Peek2(offset int, size int, copy ...bool) (buff []byte, err error) {
+	if len(copy) > 0 && copy[0] {
+		defer func() {
+			if err == nil {
+				buff = append([]byte(nil), buff...)
+			}
+		}()
+	}
 	for {
 		if size <= c.size-offset {
 			return c.cache[offset : offset+size], nil
@@ -188,6 +196,14 @@ func (c *cacheReader) SetPosition(offset int) error {
 		return gerrors.NewIncorrectParamsError()
 	}
 	c.offset = offset
+	return nil
+}
+
+func (c *cacheReader) ShiftPosition(offset int) error {
+	if c.offset+offset < 0 || c.offset+offset > c.size {
+		return gerrors.NewIncorrectParamsError()
+	}
+	c.offset += offset
 	return nil
 }
 
