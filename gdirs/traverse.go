@@ -1,12 +1,13 @@
 package gdirs
 
 import (
-	"github.com/rs/zerolog/log"
-	"github.com/skypbc/goutils/gerrors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/skypbc/goutils/gerrors"
 )
 
 func Traverse(path string, deep int, fn func(entry fs.DirEntry, path string, deep int) error) (err error) {
@@ -41,7 +42,7 @@ func Traverse2(root fs.DirEntry, rootPath string, deep int, maxDeep int, fn func
 		path := filepath.Join(rootPath, entry.Name())
 		if entry.IsDir() {
 			if err = Traverse2(entry, path, deep+1, maxDeep, fn); err != nil {
-				log.Error().Msg(gerrors.Wrap(err).Error())
+				slog.Error(gerrors.Wrap(err).Error())
 			}
 			continue
 		}
