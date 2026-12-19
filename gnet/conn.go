@@ -10,26 +10,34 @@ import (
 
 // SafeConn обертка над net.Conn, позволяет использовать Peek для неблокирующего чтения данных
 type SafeConn struct {
-	conn   net.Conn
-	reader *bufio.Reader
+	conn net.Conn
+	br   *bufio.Reader
 }
 
 // NewSafeConn создает обертку над соединением.
-func NewSafeConn(c net.Conn) *SafeConn {
+func NewSafeConn(c net.Conn, buffSize ...int) *SafeConn {
+	size := 4096
+	if len(buffSize) != 0 {
+		size = buffSize[0]
+	}
 	return &SafeConn{
-		conn:   c,
-		reader: bufio.NewReader(c),
+		conn: c,
+		br:   bufio.NewReaderSize(c, size),
 	}
 }
 
 // Read читает из буфера (reader), сохраняя корректный порядок данных.
 func (s *SafeConn) Read(p []byte) (int, error) {
-	return s.reader.Read(p)
+	return s.br.Read(p)
 }
 
 // Peek читает данные из буфера без блокировки и без извлечения данных из потока.
 func (s *SafeConn) Peek(n int) ([]byte, error) {
-	return s.reader.Peek(n)
+	return s.br.Peek(n)
+}
+
+func (s *SafeConn) Discard(n int) (int, error) {
+	return s.br.Discard(n)
 }
 
 // Write просто прокидывает запись напрямую в net.Conn.
@@ -72,7 +80,7 @@ func (s *SafeConn) SetWriteDeadline(t time.Time) error {
 // Функция меняет делайн на чтение, поэтому после её работы необходимо либо его сбросить, либо установить преждний.
 func (s *SafeConn) IsClosed(timeout time.Duration) (bool, error) {
 	_ = s.conn.SetReadDeadline(time.Now().Add(timeout))
-	n, err := s.reader.Peek(1)
+	n, err := s.br.Peek(1)
 
 	if err != nil {
 		if errors.Is(err, io.EOF) {
@@ -87,4 +95,8 @@ func (s *SafeConn) IsClosed(timeout time.Duration) (bool, error) {
 		return true, err // Другая ошибка
 	}
 	return false, nil // Открыто
+}
+
+func (s *SafeConn) Unwrap() net.Conn {
+	return s.conn
 }
