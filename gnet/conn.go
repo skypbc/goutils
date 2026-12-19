@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"sync"
 	"time"
 )
 
@@ -12,6 +13,9 @@ import (
 type SafeConn struct {
 	net.Conn
 	br *bufio.Reader
+
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // NewSafeConn создает обертку над соединением.
@@ -26,18 +30,27 @@ func NewSafeConn(c net.Conn, buffSize ...int) *SafeConn {
 	}
 }
 
-// Read читает из буфера (reader), сохраняя корректный порядок данных.
+// Read читает из буфера (reader), сохраняя корректный порядок данных
 func (s *SafeConn) Read(p []byte) (int, error) {
 	return s.br.Read(p)
 }
 
-// Peek читает данные из буфера без блокировки и без извлечения данных из потока.
+// Peek читает данные из буфера без блокировки и без извлечения данных из потока
 func (s *SafeConn) Peek(n int) ([]byte, error) {
 	return s.br.Peek(n)
 }
 
+// Discard удаляет n байт из буфера, не извлекая их из потока
 func (s *SafeConn) Discard(n int) (int, error) {
 	return s.br.Discard(n)
+}
+
+// Close закрывает соединение с гарантией, что оно будет закрыто только один раз
+func (s *SafeConn) Close() error {
+	s.closeOnce.Do(func() {
+		s.closeErr = s.Conn.Close()
+	})
+	return s.closeErr
 }
 
 // IsClosed выполняет неблокирующую проверку, закрыто ли соединение.
