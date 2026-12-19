@@ -10,8 +10,8 @@ import (
 
 // SafeConn обертка над net.Conn, позволяет использовать Peek для неблокирующего чтения данных
 type SafeConn struct {
-	conn net.Conn
-	br   *bufio.Reader
+	net.Conn
+	br *bufio.Reader
 }
 
 // NewSafeConn создает обертку над соединением.
@@ -21,7 +21,7 @@ func NewSafeConn(c net.Conn, buffSize ...int) *SafeConn {
 		size = buffSize[0]
 	}
 	return &SafeConn{
-		conn: c,
+		Conn: c,
 		br:   bufio.NewReaderSize(c, size),
 	}
 }
@@ -40,46 +40,11 @@ func (s *SafeConn) Discard(n int) (int, error) {
 	return s.br.Discard(n)
 }
 
-// Write просто прокидывает запись напрямую в net.Conn.
-func (s *SafeConn) Write(p []byte) (int, error) {
-	return s.conn.Write(p)
-}
-
-// Close закрывает соединение.
-func (s *SafeConn) Close() error {
-	return s.conn.Close()
-}
-
-// LocalAddr возвращает локальный адрес.
-func (s *SafeConn) LocalAddr() net.Addr {
-	return s.conn.LocalAddr()
-}
-
-// RemoteAddr возвращает удалённый адрес.
-func (s *SafeConn) RemoteAddr() net.Addr {
-	return s.conn.RemoteAddr()
-}
-
-// SetDeadline прокидывает установку дедлайна.
-func (s *SafeConn) SetDeadline(t time.Time) error {
-	return s.conn.SetDeadline(t)
-}
-
-// SetReadDeadline прокидывает установку дедлайна на чтение.
-func (s *SafeConn) SetReadDeadline(t time.Time) error {
-	return s.conn.SetReadDeadline(t)
-}
-
-// SetWriteDeadline прокидывает установку дедлайна на запись.
-func (s *SafeConn) SetWriteDeadline(t time.Time) error {
-	return s.conn.SetWriteDeadline(t)
-}
-
 // IsClosed выполняет неблокирующую проверку, закрыто ли соединение.
 // Использует Peek(1), не нарушая поток данных.
 // Функция меняет делайн на чтение, поэтому после её работы необходимо либо его сбросить, либо установить преждний.
 func (s *SafeConn) IsClosed(timeout time.Duration) (bool, error) {
-	_ = s.conn.SetReadDeadline(time.Now().Add(timeout))
+	_ = s.Conn.SetReadDeadline(time.Now().Add(timeout))
 	n, err := s.br.Peek(1)
 
 	if err != nil {
@@ -98,5 +63,5 @@ func (s *SafeConn) IsClosed(timeout time.Duration) (bool, error) {
 }
 
 func (s *SafeConn) Unwrap() net.Conn {
-	return s.conn
+	return s.Conn
 }
